@@ -3,11 +3,16 @@ import os
 import re
 from datetime import datetime, timezone
 
-from flask import Flask, request, redirect, url_for, session, flash, render_template_string
+from flask import (
+    Flask, request, redirect, url_for, session,
+    flash, render_template_string, Response
+)
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash, check_password_hash
 
 app = Flask(__name__)
+
+SITE_URL = "https://satria-hangouts.onrender.com"
 
 app.config["SECRET_KEY"] = os.environ.get(
     "SECRET_KEY", "satria-local-development-key"
@@ -73,10 +78,17 @@ PAGE = """
 <head>
 <meta charset="utf-8">
 
-<meta name="google-site-verification" content="EcJcOQ_l1cj1rhjxtU13X8HKP6feuKP5ELNS2kK_b_w" />
+<meta name="google-site-verification"
+content="EcJcOQ_l1cj1rhjxtU13X8HKP6feuKP5ELNS2kK_b_w" />
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SATRIA HANGOUTS</title>
+
+<meta name="description"
+content="SATRIA HANGOUTS پیام‌رسان اینترنتی ساتریا برای ثبت‌نام، ارسال و دریافت پیام بین کاربران.">
+
+<meta name="robots" content="index, follow">
+
+<title>SATRIA HANGOUTS | پیام‌رسان ساتریا</title>
 
 <style>
 *{box-sizing:border-box}
@@ -159,6 +171,12 @@ footer{
     padding:25px;
     font-size:12px
 }
+.hero{
+    text-align:center;
+    padding:25px 10px
+}
+.hero h2{font-size:28px}
+.hero p{line-height:2;color:#c5b9dc}
 </style>
 </head>
 
@@ -211,11 +229,78 @@ def current_user():
     return db.session.get(User, user_id) if user_id else None
 
 
+# صفحه اصلی عمومی
 @app.route("/")
 def home():
     if current_user():
         return redirect(url_for("inbox"))
-    return redirect(url_for("login"))
+
+    return page("""
+    <div class="hero">
+        <h2>به SATRIA HANGOUTS خوش آمدید!</h2>
+        <p>
+        پیام‌رسان اینترنتی ساتریا برای ساخت حساب،
+        ارسال پیام و ارتباط با کاربران دیگر.
+        </p>
+        <a href="{{ url_for('register') }}">ساخت حساب جدید</a>
+        <a href="{{ url_for('login') }}">ورود به حساب</a>
+    </div>
+    """)
+
+
+# نقشه سایت مخصوص گوگل
+@app.route("/sitemap.xml")
+def sitemap():
+    today = datetime.now(timezone.utc).date().isoformat()
+
+    xml = f"""<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+
+    <url>
+        <loc>{SITE_URL}/</loc>
+        <lastmod>{today}</lastmod>
+        <changefreq>weekly</changefreq>
+        <priority>1.0</priority>
+    </url>
+
+    <url>
+        <loc>{SITE_URL}/login</loc>
+        <lastmod>{today}</lastmod>
+        <changefreq>monthly</changefreq>
+        <priority>0.7</priority>
+    </url>
+
+    <url>
+        <loc>{SITE_URL}/register</loc>
+        <lastmod>{today}</lastmod>
+        <changefreq>monthly</changefreq>
+        <priority>0.8</priority>
+    </url>
+
+</urlset>"""
+
+    return Response(
+        xml,
+        mimetype="application/xml"
+    )
+
+
+# راهنمای خزنده‌های موتور جست‌وجو
+@app.route("/robots.txt")
+def robots():
+    content = f"""User-agent: *
+Allow: /
+Disallow: /inbox
+Disallow: /sent
+Disallow: /compose
+Disallow: /logout
+
+Sitemap: {SITE_URL}/sitemap.xml
+"""
+    return Response(
+        content,
+        mimetype="text/plain"
+    )
 
 
 @app.route("/register", methods=["GET", "POST"])
